@@ -48,7 +48,15 @@ export async function createResource(req, res) {
     if (!division) return res.status(400).json({ message: 'Please select a valid division' });
     body.division = division._id;
   }
-  if (['complaints','jobs','procurement','agreements'].includes(resource) && body.equipment) {
+  if (resource === 'agreements' && body.equipment) {
+    const equipmentId = Array.isArray(body.equipment) ? body.equipment[0] : body.equipment;
+    let equipment = null;
+    if (/^[a-f\d]{24}$/i.test(equipmentId)) equipment = await Equipment.findById(equipmentId);
+    if (!equipment) equipment = await Equipment.findOne({ $or: [{ assetNumber: equipmentId }, { name: equipmentId }] });
+    if (!equipment) return res.status(400).json({ message: 'Please select a valid equipment item' });
+    body.equipment = [equipment._id];
+  }
+  if (['complaints','jobs','procurement'].includes(resource) && body.equipment) {
     let equipment = null;
     if (/^[a-f\d]{24}$/i.test(body.equipment)) equipment = await Equipment.findById(body.equipment);
     if (!equipment) equipment = await Equipment.findOne({ $or: [{ assetNumber: body.equipment }, { name: body.equipment }] });
@@ -97,7 +105,15 @@ export async function updateResource(req, res) {
     if (!division) return res.status(400).json({ message: 'Please select a valid division' });
     body.division = division._id;
   }
-  if (['complaints','jobs','procurement','agreements'].includes(resource) && body.equipment) {
+  if (resource === 'agreements' && body.equipment) {
+    const equipmentId = Array.isArray(body.equipment) ? body.equipment[0] : body.equipment;
+    let equipment = null;
+    if (/^[a-f\d]{24}$/i.test(equipmentId)) equipment = await Equipment.findById(equipmentId);
+    if (!equipment) equipment = await Equipment.findOne({ $or: [{ assetNumber: equipmentId }, { name: equipmentId }] });
+    if (!equipment) return res.status(400).json({ message: 'Please select a valid equipment item' });
+    body.equipment = [equipment._id];
+  }
+  if (['complaints','jobs','procurement'].includes(resource) && body.equipment) {
     let equipment = null;
     if (/^[a-f\d]{24}$/i.test(body.equipment)) equipment = await Equipment.findById(body.equipment);
     if (!equipment) equipment = await Equipment.findOne({ $or: [{ assetNumber: body.equipment }, { name: body.equipment }] });
