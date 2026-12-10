@@ -69,6 +69,15 @@ export async function createResource(req, res) {
     if (!technician) return res.status(400).json({ message: 'Please select a valid technician' });
     body.assignedTechnician = technician._id;
   }
+  if (resource === 'procurement' && body.equipment) {
+    const equipment = await Equipment.findById(body.equipment);
+    if (body.supplier) {
+      if (!equipment?.supplier || String(body.supplier).trim() !== String(equipment.supplier).trim()) {
+        return res.status(400).json({ message: 'Please select a supplier associated with the selected equipment' });
+      }
+      body.supplier = equipment.supplier;
+    }
+  }
   const doc = await cfg.Model.create(body);
   await audit(req, 'CREATE', resource, doc._id, body.name || body.assetNumber || body.subject || '');
   const safe = doc.toObject();
@@ -108,6 +117,15 @@ export async function updateResource(req, res) {
     if (!technician) technician = await User.findOne({ name: body.assignedTechnician, role: { $in: ['Technician','technician'] }, active: true });
     if (!technician) return res.status(400).json({ message: 'Please select a valid technician' });
     body.assignedTechnician = technician._id;
+  }
+  if (resource === 'procurement' && body.equipment) {
+    const equipment = await Equipment.findById(body.equipment);
+    if (body.supplier) {
+      if (!equipment?.supplier || String(body.supplier).trim() !== String(equipment.supplier).trim()) {
+        return res.status(400).json({ message: 'Please select a supplier associated with the selected equipment' });
+      }
+      body.supplier = equipment.supplier;
+    }
   }
   const doc = await cfg.Model.findByIdAndUpdate(req.params.id, body, { new: true, runValidators: true }).select(resource === 'users' ? '-password' : '');
   if (!doc) return res.status(404).json({ message: 'Record not found' });
