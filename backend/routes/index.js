@@ -49,6 +49,12 @@ for (const resource of resources) {
     router.post(`/${resource}`, allowRoles('Procurement Officer','procurement'), asyncHandler((req,res) => { req.params.resource = resource; return ctrl.createResource(req,res); }));
     router.put(`/${resource}/:id`, allowRoles(...administratorRoles), asyncHandler((req,res) => { req.params.resource = resource; return ctrl.updateResource(req,res); }));
     router.delete(`/${resource}/:id`, allowRoles(...administratorRoles), asyncHandler((req,res) => { req.params.resource = resource; return ctrl.deleteResource(req,res); }));
+  } else if (resource === 'parts') {
+    const partsCreatorRoles = ['Super Administrator','NMRA Administrator','admin','Biomedical Engineer','bme','Technician','technician','Inventory Officer','Department Head','division_user'];
+    router.get(`/${resource}`, asyncHandler((req,res) => { req.params.resource = resource; return ctrl.listResource(req,res); }));
+    router.post(`/${resource}`, allowRoles(...partsCreatorRoles), asyncHandler((req,res) => { req.params.resource = resource; return ctrl.createResource(req,res); }));
+    router.put(`/${resource}/:id`, allowRoles(...administratorRoles), asyncHandler((req,res) => { req.params.resource = resource; return ctrl.updateResource(req,res); }));
+    router.delete(`/${resource}/:id`, allowRoles(...administratorRoles), asyncHandler((req,res) => { req.params.resource = resource; return ctrl.deleteResource(req,res); }));
   } else {
     router.get(`/${resource}`, asyncHandler((req,res) => { req.params.resource = resource; return ctrl.listResource(req,res); }));
     router.post(`/${resource}`, allowRoles(...writeRoles), asyncHandler((req,res) => { req.params.resource = resource; return ctrl.createResource(req,res); }));

@@ -24,6 +24,9 @@ export default function ModulePage({resource}) {
  const canAddProcurement=resource==='procurement' && ['Procurement Officer','procurement'].includes(user?.role);
  const canEditProcurement=resource==='procurement' && ['Super Administrator','NMRA Administrator','admin'].includes(user?.role);
  const canDeleteProcurement=resource==='procurement' && ['Super Administrator','NMRA Administrator','admin'].includes(user?.role);
+ const canAddParts=resource==='parts' && ['Super Administrator','NMRA Administrator','admin','Biomedical Engineer','bme','Technician','technician','Inventory Officer','Department Head','division_user'].includes(user?.role);
+ const canEditParts=resource==='parts' && ['Super Administrator','NMRA Administrator','admin'].includes(user?.role);
+ const canDeleteParts=resource==='parts' && ['Super Administrator','NMRA Administrator','admin'].includes(user?.role);
  const def=defs[resource]; const [rows,setRows]=useState([]),[divisions,setDivisions]=useState([]),[equipmentOptions,setEquipmentOptions]=useState([]),[complaintOptions,setComplaintOptions]=useState([]),[technicianOptions,setTechnicianOptions]=useState([]),[search,setSearch]=useState(''),[modal,setModal]=useState(false),[editing,setEditing]=useState(null),[form,setForm]=useState({}),[error,setError]=useState(''),[busy,setBusy]=useState(false);
  const selectedEquipment=equipmentOptions.find(e=>e._id===form.equipment);
  const relatedSuppliers=selectedEquipment?.supplier ? [selectedEquipment.supplier] : [];
@@ -48,9 +51,9 @@ export default function ModulePage({resource}) {
     rows={filtered}
     search={search}
     setSearch={setSearch}
-    onAdd={resource==='users'||(resource==='procurement'&&!canAddProcurement)||(resource==='equipment'&&!canManageEquipment)||(resource==='divisions'&&!canManageDivisions)||(resource==='jobs'&&!canAddJobs)?undefined:()=>open(null)}
-    onEdit={(resource==='procurement'&&!canEditProcurement)||(resource==='equipment'&&!canManageEquipment)||(resource==='divisions'&&!canManageDivisions)||(resource==='complaints'&&!canManageComplaints)||(resource==='jobs'&&!canManageJobs)?undefined:open}
-    onDelete={resource==='procurement'?(canDeleteProcurement?remove:undefined):(resource==='users'||(resource==='divisions'&&canManageDivisions)||(resource==='equipment'&&canManageEquipment)||(resource==='complaints'&&canManageComplaints)||(resource==='jobs'&&canManageJobs)?remove:undefined)}
+    onAdd={resource==='users'||(resource==='parts'&&!canAddParts)||(resource==='procurement'&&!canAddProcurement)||(resource==='equipment'&&!canManageEquipment)||(resource==='divisions'&&!canManageDivisions)||(resource==='jobs'&&!canAddJobs)?undefined:()=>open(null)}
+    onEdit={(resource==='parts'&&!canEditParts)||(resource==='procurement'&&!canEditProcurement)||(resource==='equipment'&&!canManageEquipment)||(resource==='divisions'&&!canManageDivisions)||(resource==='complaints'&&!canManageComplaints)||(resource==='jobs'&&!canManageJobs)?undefined:open}
+    onDelete={resource==='parts'?(canDeleteParts?remove:undefined):resource==='procurement'?(canDeleteProcurement?remove:undefined):(resource==='users'||(resource==='divisions'&&canManageDivisions)||(resource==='equipment'&&canManageEquipment)||(resource==='complaints'&&canManageComplaints)||(resource==='jobs'&&canManageJobs)?remove:undefined)}
     addLabel={`Add ${def.title.replace(/s$/,'')}`}
    />
    {modal && (
