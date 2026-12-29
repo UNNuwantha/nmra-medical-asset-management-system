@@ -167,15 +167,25 @@ export async function deleteResource(req, res) {
   res.json({ message: 'Record deleted' });
 }
 export async function dashboard(req, res) {
-  const [equipment, complaints, openJobs, users, procurement, parts] = await Promise.all([
+  const [equipment, complaints, openJobs, users, procurement, parts, procurementStages, agreementStatuses, expiringAgreements] = await Promise.all([
     Equipment.countDocuments(), Complaint.countDocuments({ status: { $nin: ['Resolved','Rejected'] } }),
     Job.countDocuments({ status: { $nin: ['Completed','Cancelled'] } }), User.countDocuments({ active: true }),
     Procurement.countDocuments({ stage: { $nin: ['Completed','Cancelled'] } }),
-    Part.countDocuments({ $expr: { $lte: ['$quantity','$reorderLevel'] } })
+    Part.countDocuments({ $expr: { $lte: ['$quantity','$reorderLevel'] } }),
+    Procurement.aggregate([{ $group: { _id: '$stage', count: { $sum: 1 } } }]),
+    Agreement.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
+    Agreement.countDocuments({ status: 'Active', endDate: { $gte: new Date(), $lte: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) } })
   ]);
   const recentComplaints = await Complaint.find().populate('equipment','assetNumber name').sort({ createdAt: -1 }).limit(5);
   const recentJobs = await Job.find().populate('equipment','assetNumber name').sort({ createdAt: -1 }).limit(5);
-  res.json({ data: { equipment, complaints, openJobs, users, procurement, lowStock: parts, recentComplaints, recentJobs } });
+  res.json({ data: {
+    equipment, complaints, openJobs, users, procurement, lowStock: parts,
+    procurementTotal: procurementStages.reduce((total, item) => total + item.count, 0),
+    procurementStages: Object.fromEntries(procurementStages.map(item => [item._id, item.count])),
+    agreementTotal: agreementStatuses.reduce((total, item) => total + item.count, 0),
+    agreementStatuses: Object.fromEntries(agreementStatuses.map(item => [item._id, item.count])),
+    expiringAgreements, recentComplaints, recentJobs
+  } });
 }
 export async function notifications(req, res) {
   res.json({ data: await Notification.find({ $or: [{ user: req.user._id }, { user: null }] }).sort({ createdAt: -1 }).limit(100) });

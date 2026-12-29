@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import DataTable from '../components/DataTable';
 import Modal from '../components/Modal';
+import WorkflowStatus from '../components/WorkflowStatus';
 import { api } from '../services/api';
 import { date, money, titleCase } from '../utils/format';
 import { useAuth } from '../context/AuthContext';
@@ -30,10 +31,10 @@ export default function ModulePage({resource}) {
  const canAddAgreement=resource==='agreements' && ['Super Administrator','NMRA Administrator','admin','Procurement Officer','procurement','Inventory Officer','inventory'].includes(user?.role);
  const canEditAgreement=resource==='agreements' && ['Super Administrator','NMRA Administrator','admin'].includes(user?.role);
  const canDeleteAgreement=resource==='agreements' && ['Super Administrator','NMRA Administrator','admin'].includes(user?.role);
- const def=defs[resource]; const [rows,setRows]=useState([]),[divisions,setDivisions]=useState([]),[equipmentOptions,setEquipmentOptions]=useState([]),[complaintOptions,setComplaintOptions]=useState([]),[technicianOptions,setTechnicianOptions]=useState([]),[search,setSearch]=useState(''),[modal,setModal]=useState(false),[editing,setEditing]=useState(null),[form,setForm]=useState({}),[error,setError]=useState(''),[busy,setBusy]=useState(false);
+ const def=defs[resource]; const [rows,setRows]=useState([]),[divisions,setDivisions]=useState([]),[equipmentOptions,setEquipmentOptions]=useState([]),[complaintOptions,setComplaintOptions]=useState([]),[technicianOptions,setTechnicianOptions]=useState([]),[statusData,setStatusData]=useState(null),[search,setSearch]=useState(''),[modal,setModal]=useState(false),[editing,setEditing]=useState(null),[form,setForm]=useState({}),[error,setError]=useState(''),[busy,setBusy]=useState(false);
  const selectedEquipment=equipmentOptions.find(e=>e._id===form.equipment);
  const relatedSuppliers=selectedEquipment?.supplier ? [selectedEquipment.supplier] : [];
- async function load(){try{const r=await api(`/${resource}?limit=300`);setRows(r.data||[]);if(resource==='equipment'){const d=await api('/divisions?limit=300');setDivisions(d.data||[])}if(['equipment','complaints','jobs','procurement','agreements'].includes(resource)){const e=await api('/equipment?limit=300');setEquipmentOptions(e.data||[])}}catch(e){setError(e.message)}}
+ async function load(){try{const r=await api(`/${resource}?limit=300`);setRows(r.data||[]);if(resource==='equipment'){const d=await api('/divisions?limit=300');setDivisions(d.data||[])}if(['equipment','complaints','jobs','procurement','agreements'].includes(resource)){const e=await api('/equipment?limit=300');setEquipmentOptions(e.data||[])}if(['procurement','agreements'].includes(resource)){const dashboard=await api('/dashboard');setStatusData(dashboard.data)}}catch(e){setError(e.message)}}
  useEffect(()=>{load()},[resource]);
  useEffect(()=>{if(resource==='jobs'){api('/complaints?limit=300').then(r=>setComplaintOptions(r.data||[])).catch(e=>setError(e.message));api('/technicians?limit=300').then(r=>setTechnicianOptions(r.data||[])).catch(e=>setError(e.message));}},[resource]);
  const filtered=useMemo(()=>rows.filter(r=>JSON.stringify(r).toLowerCase().includes(search.toLowerCase())),[rows,search]);
@@ -71,6 +72,7 @@ export default function ModulePage({resource}) {
  }
  return (
   <>
+   {['procurement','agreements'].includes(resource) && <WorkflowStatus resource={resource} data={statusData}/>}
    {resource==='jobs' && <section className="panel job-overview"><div className="panel-head"><div><span className="section-kicker">Maintenance overview</span><h2>Overall Status</h2><p>Current maintenance workload and completed jobs</p></div><span className="job-total-badge"><strong>{rows.length}</strong> Total jobs</span></div><div className="job-status-grid">{['Working','Out of order','Follow Up','Job Completed (by technicians)','Work Done','Need to purchase a part (by technicians)','Need local agent from company','Condemned'].map(status=>{const meta=jobStatusMeta[status];const count=rows.filter(job=>job.status===status).length;return <div className={`job-status-item status-${meta.tone}`} key={status}><div className="job-status-top"><span className="job-status-icon"><StatusIcon type={meta.icon}/></span><span className="status-count-label">{count===1?'1 job':`${count} jobs`}</span></div><strong>{count}</strong><span className="job-status-name">{meta.label}</span></div>})}</div></section>}
    <DataTable
     title={def.title}
