@@ -7,13 +7,19 @@ const configs = {
   users: { Model: User, populate: 'division', admin: true },
   divisions: { Model: Division, admin: true },
   equipment: { Model: Equipment, populate: 'division', prefix: 'AST', required: ['assetNumber','name'] },
-  complaints: { Model: Complaint, populate: 'equipment division reportedBy', prefix: 'CMP', required: ['equipment','subject','description'] },
-  jobs: { Model: Job, populate: 'equipment assignedTechnician complaint', prefix: 'JOB', required: ['equipment'] },
+  complaints: { Model: Complaint, populate: 'equipment division reportedBy departmentHead serviceAgreement', prefix: 'CMP', required: ['subject','description'] },
+  jobs: { Model: Job, populate: 'equipment assignedTechnician complaint procurementOfficer', prefix: 'JOB', required: ['equipment'] },
   procurement: { Model: Procurement, populate: 'equipment division requestedBy', prefix: 'PRC', required: ['referenceNumber','description'] },
   parts: { Model: Part, prefix: 'PRT', required: ['partCode','name'] },
-  agreements: { Model: Agreement, populate: 'equipment division', required: ['agreementNumber','title'] }
+  agreements: { Model: Agreement, populate: 'equipment division bmetApprover procurementOfficer', required: ['agreementNumber','title'] }
 };
 const pick = (obj, keys) => Object.fromEntries(keys.filter(k => obj[k] !== undefined).map(k => [k, obj[k]]));
+const sanitizeEmptyValues = body => {
+  Object.keys(body).forEach(key => {
+    if (typeof body[key] === 'string' && body[key].trim() === '') delete body[key];
+  });
+  return body;
+};
 export async function listResource(req, res) {
   const { Model, populate } = configs[req.params.resource];
   const filter = {};
@@ -29,7 +35,7 @@ export async function listResource(req, res) {
   res.json({ data: await query });
 }
 export async function createResource(req, res) {
-  const resource = req.params.resource, cfg = configs[resource], body = { ...req.body };
+  const resource = req.params.resource, cfg = configs[resource], body = sanitizeEmptyValues({ ...req.body });
   if (cfg.required) {
     const missing = cfg.required.filter(k => !body[k]);
     if (missing.length) return res.status(400).json({ message: `Required fields: ${missing.join(', ')}` });
@@ -38,8 +44,8 @@ export async function createResource(req, res) {
     if (!body.password || body.password.length < 10) return res.status(400).json({ message: 'Password must contain at least 10 characters' });
     body.password = await bcrypt.hash(body.password, 12);
   }
-  if (resource === 'complaints') { body.complaintNumber ||= makeNumber('CMP'); body.reportedBy = req.user._id; }
-  if (resource === 'jobs') body.jobNumber ||= makeNumber('JOB');
+  if (resource === 'complaints') { if (!body.unlistedEquipment && !body.equipment) return res.status(400).json({ message: 'Select registered equipment or mark it as unlisted' }); body.complaintNumber ||= makeNumber('CMP'); body.reportedBy = req.user._id; }
+  if (resource === 'jobs') { body.jobNumber ||= makeNumber('JOB'); body.procurementOfficer ||= ['Procurement Officer','procurement'].includes(req.user.role) ? req.user._id : undefined; }
   if (resource === 'equipment') body.createdBy = req.user._id;
   if (resource === 'equipment' && body.division) {
     let division = null;
@@ -93,8 +99,7 @@ export async function createResource(req, res) {
   res.status(201).json({ data: safe });
 }
 export async function updateResource(req, res) {
-  const resource = req.params.resource, cfg = configs[resource];
-  const body = { ...req.body };
+  const resource = req.params.resource, cfg = configs[resource], body = sanitizeEmptyValues({ ...req.body });
   if (resource === 'users' && body.password) body.password = await bcrypt.hash(body.password, 12);
   if (resource === 'users' && !body.password) delete body.password;
   if (resource === 'users') delete body.role;
@@ -143,7 +148,13 @@ export async function updateResource(req, res) {
       body.supplier = equipment.supplier;
     }
   }
-  const doc = await cfg.Model.findByIdAndUpdate(req.params.id, body, { new: true, runValidators: true }).select(resource === 'users' ? '-password' : '');
+  let doc;
+  if (resource === 'jobs') {
+    doc = await cfg.Model.findById(req.params.id);
+    if (doc) { Object.assign(doc, body); await doc.save(); }
+  } else {
+    doc = await cfg.Model.findByIdAndUpdate(req.params.id, body, { new: true, runValidators: true }).select(resource === 'users' ? '-password' : '');
+  }
   if (!doc) return res.status(404).json({ message: 'Record not found' });
   await audit(req, 'UPDATE', resource, doc._id, JSON.stringify(Object.keys(body)));
   res.json({ data: doc });
